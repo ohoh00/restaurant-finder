@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="ค้นหาร้านอาหารใกล้คุณ ดูแผนที่แบบ real-time สร้างด้วย Leaflet Map">
+<meta name="keywords" content="ร้านอาหาร หารร้าน แผนที่ GPS ร้านกี่พอ">
+<meta name="author" content="Restaurant Finder Team">
+<meta name="theme-color" content="#ff6b35">
+<meta property="og:title" content="🍽️ กินอะไรดี? - หาร้านอาหารใกล้คุณ">
+<meta property="og:description" content="ค้นหาร้านอาหารรอบตัวคุณ ดูแผนที่ real-time และสุ่มร้านให้เลย!">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://restaurant-finder.example.com">
+<title>🍽️ กินอะไรดี? — หาร้านอาหารใกล้คุณ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<link rel="stylesheet" href="/src/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="logo">กิน<span>อะไร</span>ดี?</div>
+  <div style="font-size:.72rem;color:var(--muted)">🍜 ค้นหาร้านอาหาร</div>
+</header>
+
+<div class="hero">
+  <div class="hero-bg"></div>
+  <h1>หาอะไร<br><em>กินดี</em> วันนี้</h1>
+  <p>ค้นหาร้านอาหารรอบๆ ตัวคุณ พร้อมแผนที่แบบ real-time</p>
+</div>
+
+<div class="controls">
+  <div class="search-row">
+    <button class="btn-locate" onclick="getLocation()">📍 GPS</button>
+    <input type="text" id="addressInput" placeholder="หรือพิมที่อยู่..." class="address-input" onkeypress="if(event.key==='Enter') searchByAddressOrGPS()">
+    <select class="radius-select" id="radius" onchange="updateRadiusCircle()">
+      <option value="500">500 ม.</option>
+      <option value="1000" selected>1 กม.</option>
+      <option value="2000">2 กม.</option>
+      <option value="5000">5 กม.</option>
+    </select>
+    <button class="btn-search" onclick="searchByAddressOrGPS()">🔍</button>
+  </div>
+  <div class="address-search" id="addressSearch" style="display:none;margin-top:12px;">
+    <input type="text" id="addressInput" placeholder="พิมที่อยู่ เช่น ปทุมวัน กรุงเทพมหานคร" class="address-input" onkeypress="if(event.key==='Enter') searchByAddress()">
+    <button class="btn-search" onclick="searchByAddress()">🔍 ค้นหาจากที่อยู่</button>
+  </div>
+  <div class="filter-row">
+    <span class="filter-label">ประเภท:</span>
+    <button class="chip active" onclick="setFilter(this,'all')">ทั้งหมด</button>
+    <button class="chip" onclick="setFilter(this,'อาหารไทย')">🍛 ไทย</button>
+    <button class="chip" onclick="setFilter(this,'อาหารญี่ปุ่น')">🍣 ญี่ปุ่น</button>
+    <button class="chip" onclick="setFilter(this,'อาหารจีน')">🥟 จีน</button>
+    <button class="chip" onclick="setFilter(this,'อาหารตะวันตก')">🍔 ตะวันตก</button>
+    <button class="chip" onclick="setFilter(this,'คาเฟ่')">☕ คาเฟ่</button>
+    <button class="chip" onclick="setFilter(this,'ก๋วยเตี๋ยว')">🍜 ก๋วยเตี๋ยว</button>
+    <button class="chip" onclick="setFilter(this,'ซีฟู้ด')">🦐 ซีฟู้ด</button>
+  </div>
+</div>
+
+<div class="main-layout">
+
+  <!-- MAP -->
+  <div class="map-panel">
+    <div class="map-header">
+      <span class="map-title">🗺️ แผนที่ร้านอาหาร</span>
+      <div class="map-view-toggle">
+        <button class="map-btn" onclick="setTile(this,'dark')">🌙 Dark</button>
+        <button class="map-btn active" onclick="setTile(this,'street')">🗺️ Street</button>
+        <button class="map-btn" onclick="setTile(this,'satellite')">🛰️ Satellite</button>
+      </div>
+    </div>
+    <div id="map"></div>
+    <div class="radius-info">
+      <div class="radius-dot"></div>
+      <span id="radiusText">วงกลมสีส้ม = รัศมีการค้นหา 1 กิโลเมตร</span>
+    </div>
+  </div>
+
+  <!-- LIST -->
+  <div class="list-panel">
+    <div class="spin-bar">
+      <div class="spin-info">
+        <h3>🎲 ตัดสินใจไม่ได้?</h3>
+        <p>ให้เราสุ่มร้านให้เลย!</p>
+      </div>
+      <button class="btn-spin" id="spinBtn" onclick="spinRandom()">
+        <span class="dice">🎲</span> สุ่มร้านเลย!
+      </button>
+    </div>
+
+    <div class="winner-card" id="winnerCard">
+      <div class="winner-label">🎉 ผลการสุ่ม — ไปกินที่นี่เลย!</div>
+      <div class="winner-name" id="winnerName"></div>
+      <div class="winner-meta" id="winnerMeta"></div>
+    </div>
+
+    <div class="section-header" id="sectionHeader">
+      <span class="section-title">ร้านอาหารที่พบ</span>
+      <span class="count-badge" id="countBadge">0 ร้าน</span>
+    </div>
+
+    <div class="loading" id="loading">
+      <div class="loader"></div>
+      <p>กำลังค้นหาร้านอาหาร...</p>
+    </div>
+
+    <div class="empty-state" id="emptyState">
+      <div class="icon">🍽️</div>
+      <p>กดปุ่ม <strong style="color:var(--accent)">"ค้นหาร้านอาหาร"</strong><br>เพื่อเริ่มดูร้านบนแผนที่</p>
+    </div>
+
+    <div class="restaurant-list" id="list"></div>
+  </div>
+
+</div>
+
+<div class="status-bar" id="statusBar"></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
